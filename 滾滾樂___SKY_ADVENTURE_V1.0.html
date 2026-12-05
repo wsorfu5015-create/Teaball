@@ -1,0 +1,2109 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <title>滾滾樂 · SKY ADVENTURE V1.0</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold: #f5d18c;
+      --gold-deep: #c99642;
+      --glass-bg: rgba(13, 30, 44, 0.84);
+      --glass-border: rgba(245, 209, 140, 0.42);
+      --text-main: #fff8eb;
+      --text-sub: #c4dbe4;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #091824; color: var(--text-main);
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      overflow: hidden; user-select: none; touch-action: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* 頂部 HUD */
+    #hud {
+      position: absolute; top: env(safe-area-inset-top, 10px); left: 0; right: 0;
+      padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; z-index: 10; gap: 8px;
+    }
+    .hud-pill {
+      pointer-events: auto;
+      display: inline-flex; align-items: center; gap: 7px;
+      background: rgba(10, 25, 38, 0.72);
+      border: 1px solid rgba(245, 209, 140, 0.36);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      padding: 7px 13px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; letter-spacing: 0.02em;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+      color: var(--text-main);
+    }
+    .hud-score { color: var(--gold); font-variant-numeric: tabular-nums; }
+    .hud-actions { display: flex; gap: 6px; pointer-events: auto; }
+
+    /* 底部操作提示與觸控備援跳躍鈕 */
+    #controlTip {
+      position: absolute; bottom: max(20px, env(safe-area-inset-bottom, 20px)); left: 50%;
+      transform: translateX(-50%);
+      display: none; z-index: 11; pointer-events: none;
+      background: rgba(10, 25, 38, 0.62);
+      border: 1px solid rgba(245, 209, 140, 0.3);
+      backdrop-filter: blur(8px);
+      padding: 6px 15px; border-radius: 999px;
+      font-size: 11.5px; color: var(--text-sub); white-space: nowrap;
+    }
+    #touchJumpBtn {
+      position: absolute; right: 20px; bottom: max(56px, env(safe-area-inset-bottom, 56px));
+      width: 68px; height: 68px; border-radius: 50%;
+      display: none; place-items: center; z-index: 12;
+      background: radial-gradient(circle at 30% 30%, #ffe6a8, #d4963b);
+      border: 2px solid #fff5d6; color: #192630;
+      font-weight: 900; font-size: 14px;
+      box-shadow: 0 8px 25px rgba(224, 171, 83, 0.55);
+    }
+    #touchJumpBtn:active { transform: scale(0.92); }
+
+    /* 按鈕與下拉選單 */
+    button {
+      font-family: inherit; font-size: 13.5px; color: var(--text-main);
+      background: rgba(26, 56, 76, 0.85);
+      border: 1px solid rgba(245, 209, 140, 0.38);
+      border-radius: 13px; padding: 10px 14px; cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    button:hover { background: rgba(38, 76, 102, 0.95); border-color: var(--gold); }
+    button:active { transform: scale(0.96); }
+    button.hud-btn { padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    button.primary {
+      background: linear-gradient(135deg, #fce2a6 0%, #e0ab53 55%, #c78b32 100%);
+      color: #18242e; border: 1px solid #fff3d1;
+      font-weight: 800; font-size: 15px; padding: 12px 18px;
+      box-shadow: 0 8px 24px rgba(224, 171, 83, 0.42), inset 0 1px 1px rgba(255,255,255,0.75);
+    }
+    button.primary:hover { box-shadow: 0 10px 28px rgba(245, 209, 140, 0.65); filter: brightness(1.05); }
+    button.fallback-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px dashed rgba(245, 209, 140, 0.65);
+      color: #ffe8b8; font-weight: 700;
+    }
+    button.danger-btn {
+      background: rgba(140, 38, 38, 0.55);
+      border-color: rgba(255, 135, 135, 0.45);
+      color: #ffc9c9; font-size: 12px; padding: 7px 12px;
+    }
+
+    /* 中央大字橫幅 */
+    #banner {
+      position: absolute; top: 30%; left: 0; right: 0; text-align: center;
+      font-size: clamp(34px, 8.5vw, 82px); font-weight: 900; letter-spacing: 0.08em;
+      color: #fff3d1; padding: 0 16px;
+      text-shadow: 0 4px 28px rgba(235, 165, 52, 0.7), 0 2px 12px rgba(0, 0, 0, 0.75);
+      pointer-events: none; z-index: 9;
+    }
+
+    /* 主選單容器 */
+    #panel {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      padding: 12px;
+      background: radial-gradient(circle at 50% 35%, rgba(14, 34, 50, 0.42), rgba(6, 16, 26, 0.84));
+      z-index: 20; overflow-y: auto;
+    }
+    article {
+      width: min(95vw, 520px); max-height: 92vh; overflow-y: auto;
+      padding: 20px 18px;
+      border: 1px solid var(--glass-border);
+      border-radius: 26px;
+      background: var(--glass-bg);
+      box-shadow: 0 25px 80px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 245, 220, 0.25);
+      text-align: center;
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      animation: panelIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+    article::-webkit-scrollbar { width: 5px; }
+    article::-webkit-scrollbar-thumb { background: rgba(245, 209, 140, 0.35); border-radius: 99px; }
+    @keyframes panelIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .en-tag {
+      font-family: 'Cinzel', serif; font-size: 11px; font-weight: 800;
+      letter-spacing: 0.24em; color: var(--gold); text-transform: uppercase;
+    }
+    h1 {
+      font-size: clamp(32px, 7.5vw, 48px); font-weight: 900; letter-spacing: 0.14em;
+      margin: 4px 0 4px;
+      background: linear-gradient(180deg, #fff9e6 0%, #f5cb7b 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 12px rgba(0,0,0,0.45));
+    }
+    h2 { font-size: 22px; margin: 4px 0 8px; color: var(--gold); letter-spacing: 0.05em; }
+    .subtitle { color: var(--text-sub); font-size: 13px; margin: 4px 0 12px; line-height: 1.5; }
+
+    /* 主題選擇器卡片列 */
+    .theme-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0;
+    }
+    .theme-card {
+      position: relative; text-align: left; padding: 10px 11px;
+      border-radius: 15px; border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(16, 38, 54, 0.65);
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .theme-card.active {
+      border-color: var(--gold);
+      background: linear-gradient(135deg, rgba(245, 209, 140, 0.22), rgba(24, 54, 76, 0.85));
+      box-shadow: 0 0 18px rgba(245, 209, 140, 0.28);
+    }
+    .theme-card.divine {
+      grid-column: span 2;
+      background: linear-gradient(135deg, rgba(44, 34, 72, 0.78), rgba(24, 20, 48, 0.88));
+      border-color: rgba(255, 215, 110, 0.45);
+    }
+    .theme-card.divine.active {
+      border-color: #ffe066;
+      box-shadow: 0 0 22px rgba(255, 215, 102, 0.42);
+    }
+    .theme-card.locked {
+      opacity: 0.72; cursor: pointer;
+    }
+    .theme-header { display: flex; justify-content: space-between; align-items: center; }
+    .theme-title { font-weight: 800; font-size: 14px; color: #fff8eb; display: flex; align-items: center; gap: 5px; }
+    .theme-badge {
+      font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px;
+      background: rgba(0, 0, 0, 0.35); color: var(--gold);
+    }
+    .theme-badge.done { background: rgba(43, 138, 62, 0.55); color: #b2f2bb; }
+    .theme-desc { font-size: 11px; color: var(--text-sub); }
+
+    /* 關卡網格 (20關 / 10關) */
+    .level-section {
+      background: rgba(7, 19, 30, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px; padding: 10px; margin: 8px 0;
+    }
+    .level-section-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; font-size: 12px; color: var(--gold); font-weight: 700;
+    }
+    .level-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+    }
+    .lvl-btn {
+      position: relative; padding: 8px 2px; border-radius: 10px;
+      font-size: 13px; font-weight: 800; text-align: center;
+      background: rgba(24, 52, 72, 0.65); border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #d0e2ea;
+    }
+    .lvl-btn.cleared {
+      background: rgba(34, 92, 64, 0.58);
+      border-color: rgba(130, 230, 165, 0.55);
+      color: #e6fcf5;
+    }
+    .lvl-btn.cleared::after {
+      content: '★'; position: absolute; top: 1px; right: 3px;
+      font-size: 9px; color: #ffd43b;
+    }
+    .lvl-btn.next-up {
+      border-color: #ffd43b;
+      box-shadow: 0 0 10px rgba(255, 212, 59, 0.35);
+    }
+    .lvl-btn.selected {
+      background: linear-gradient(135deg, #fce2a6, #d99b3c);
+      color: #16222c; border-color: #fff9db;
+      box-shadow: 0 0 14px rgba(245, 209, 140, 0.65);
+      transform: scale(1.04);
+    }
+    .lvl-btn.selected.cleared::after { color: #16222c; }
+
+    /* 外觀與靈敏度摺疊區 */
+    .control-group {
+      background: rgba(8, 22, 33, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 16px; padding: 10px 12px; margin: 8px 0;
+      text-align: left;
+    }
+    .skin-selector { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 6px; }
+    .skin-btn {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 6px; border-radius: 11px; font-size: 11.5px; font-weight: 700;
+      background: rgba(20, 46, 64, 0.55); border: 1px solid rgba(255,255,255,0.12);
+    }
+    .skin-btn.active {
+      background: rgba(245, 209, 140, 0.22); border-color: var(--gold); color: #fff5d6;
+    }
+    .skin-swatch {
+      width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0;
+      box-shadow: inset -3px -3px 5px rgba(0,0,0,0.45), inset 2px 2px 4px rgba(255,255,255,0.85);
+    }
+    .slider-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-top: 8px; font-size: 12px; color: var(--text-sub);
+    }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--gold); cursor: pointer; }
+
+    .btn-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+    .btn-row button { flex: 1 1 auto; min-width: 120px; }
+
+    #diag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; line-height: 1.5; color: #b7d3de;
+      background: rgba(6, 17, 26, 0.65); border-radius: 10px;
+      padding: 7px 9px; margin: 8px 0 4px; white-space: pre-line;
+    }
+    #skip {
+      position: absolute; bottom: 24px; right: 24px; display: none; z-index: 15;
+      border-radius: 999px; padding: 10px 18px;
+    }
+    #error {
+      padding: 14px; position: absolute; top: 0; left: 0; right: 0;
+      background: rgba(120, 28, 28, 0.92); color: #fff; z-index: 99; display: none;
+    }
+    .stat-box {
+      display: flex; justify-content: space-around; margin: 12px 0;
+      padding: 11px; border-radius: 15px;
+      background: rgba(245, 209, 140, 0.12); border: 1px solid rgba(245, 209, 140, 0.3);
+    }
+    .stat-item span { display: block; font-size: 11.5px; color: var(--text-sub); }
+    .stat-item strong { font-size: 20px; color: var(--gold); }
+    .toast-msg {
+      background: rgba(255, 196, 61, 0.18); border: 1px solid rgba(255, 212, 59, 0.55);
+      color: #ffe8a3; border-radius: 12px; padding: 8px 12px; font-size: 12.5px; margin: 8px 0;
+    }
+  </style>
+</head>
+<body>
+  <!-- 頂部 HUD -->
+  <div id="hud">
+    <div class="hud-pill">
+      <span id="status">天空之城 1-1 · 0%</span>
+      <span style="opacity:.4">|</span>
+      <span class="hud-score" id="scoreHud">✦ 0</span>
+    </div>
+    <div class="hud-actions">
+      <button class="hud-btn" id="mute">音樂：開</button>
+      <button class="hud-btn" id="pause">暫停</button>
+    </div>
+  </div>
+
+  <!-- 遊玩時底部提示與觸控備援起跳按鈕 -->
+  <div id="controlTip">雙手傾斜控制方向 ｜ 輕點螢幕任意處起跳（按住跳更高）</div>
+  <button id="touchJumpBtn" type="button">起跳</button>
+
+  <!-- 中央橫幅 -->
+  <div id="banner"></div>
+
+  <!-- 跳過開場動畫 -->
+  <button id="skip" type="button">跳過動畫 ▸</button>
+
+  <!-- 主選單與彈窗面板 -->
+  <div id="panel">
+    <article id="card">
+      <div class="en-tag">SKY ADVENTURE · V1.0</div>
+      <h1>滾滾樂</h1>
+      <p class="subtitle">四大奇幻世界 × 80道關卡 ＋ 隱藏「神之領域」</p>
+      <button class="primary" id="enter" style="width:100%;margin:8px 0 12px;">輕觸開啟冒險</button>
+      <p style="font-size:12.5px;color:var(--text-sub);margin:0;">自動儲存通關進度 · 傾斜平衡 · 輕點飛躍</p>
+    </article>
+  </div>
+
+  <div id="error"></div>
+
+  <script>
+    window.addEventListener('error', e => {
+      const x = document.getElementById('error');
+      x.style.display = 'block';
+      x.textContent = '載入錯誤：' + e.message;
+    });
+  </script>
+
+  <script type="module">
+    import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+
+    const $ = id => document.getElementById(id);
+
+    // ==========================================
+    // 1. 五大主題配置與持久化存檔系統 (localStorage)
+    // ==========================================
+    const THEMES = [
+      {
+        id: 'sky', name: '天空之城', en: 'SKY CITY', icon: '☁️', count: 20, hidden: false,
+        desc: '雲海晨曦 · 浮空石拱遺跡與高架木軌',
+        skyTop: 0x1e609c, skyMid: 0x74b5d8, skyHorizon: 0xffcf87, sunColor: 0xfff3cc,
+        fogColor: 0xe6be8a, fogDensity: 0.0038,
+        hemiSky: 0xffe9c2, hemiGround: 0x3b635a, dirColor: 0xffd796,
+        woodBase: '#c68c50', woodDark: '#8c5828', woodLight: '#e2aa6c',
+        railColor: 0x8c562b, trestleColor: 0x6b4223, rivetColor: 0xf2c879,
+        waterColor: 0x3b7c96, mtnLow: 0x4b5c5e, mtnMid: 0x3f7a4c, mtnHigh: 0x7ca655,
+        dustColor: 0xffe699, cloudColor: 'rgba(255,247,232,0.82)',
+        hasSpeedPads: false
+      },
+      {
+        id: 'jungle', name: '叢林探險', en: 'JUNGLE ADVENTURE', icon: '🌿', count: 20, hidden: false,
+        desc: '翡翠秘境 · 苔蘚古木軌與螢光孢子雨林',
+        skyTop: 0x0f4c3a, skyMid: 0x2d8a68, skyHorizon: 0xa8e08e, sunColor: 0xeaffc2,
+        fogColor: 0x5c9e78, fogDensity: 0.0046,
+        hemiSky: 0xd8ffcf, hemiGround: 0x1d402b, dirColor: 0xe6ffba,
+        woodBase: '#6b472b', woodDark: '#3d2514', woodLight: '#5c7a3e',
+        railColor: 0x3e6b34, trestleColor: 0x3d2817, rivetColor: 0xa3e635,
+        waterColor: 0x1e6f63, mtnLow: 0x2a4738, mtnMid: 0x2b6e3f, mtnHigh: 0x5da844,
+        dustColor: 0xb8ff66, cloudColor: 'rgba(215,250,220,0.75)',
+        hasSpeedPads: false
+      },
+      {
+        id: 'desert', name: '沙漠之丘', en: 'DESERT DUNES', icon: '🏜️', count: 20, hidden: false,
+        desc: '落日金沙 · 遠古方尖碑與風蝕砂岩木橋',
+        skyTop: 0x9c3d1e, skyMid: 0xe68438, skyHorizon: 0xffd573, sunColor: 0xfff0b3,
+        fogColor: 0xe8a864, fogDensity: 0.0044,
+        hemiSky: 0xffdfb0, hemiGround: 0x7a4722, dirColor: 0xffc46b,
+        woodBase: '#d49a5a', woodDark: '#9c622b', woodLight: '#f0be7d',
+        railColor: 0xb5652a, trestleColor: 0x82441b, rivetColor: 0xffd43b,
+        waterColor: 0xc27d38, mtnLow: 0xb56d35, mtnMid: 0xd98a43, mtnHigh: 0xf2b366,
+        dustColor: 0xffcf70, cloudColor: 'rgba(255,222,175,0.68)',
+        hasSpeedPads: true
+      },
+      {
+        id: 'canyon', name: '極速峽谷', en: 'SPEED CANYON', icon: '⚡', count: 20, hidden: false,
+        desc: '暮色赤壁 · 紅銅加速軌道與驚險峽谷飛躍',
+        skyTop: 0x24133b, skyMid: 0x78244c, skyHorizon: 0xff7b54, sunColor: 0xffb284,
+        fogColor: 0x8f3848, fogDensity: 0.0042,
+        hemiSky: 0xffb59e, hemiGround: 0x381929, dirColor: 0xff9466,
+        woodBase: '#4f353b', woodDark: '#2b1b20', woodLight: '#8a4f52',
+        railColor: 0xb85233, trestleColor: 0x331d24, rivetColor: 0x38d9a9,
+        waterColor: 0x4a2538, mtnLow: 0x4a252c, mtnMid: 0x7d3638, mtnHigh: 0xb85344,
+        dustColor: 0xff758f, cloudColor: 'rgba(255,185,175,0.62)',
+        hasSpeedPads: true
+      },
+      {
+        id: 'divine', name: '神之領域', en: 'DIVINE REALM', icon: '👑', count: 10, hidden: true,
+        desc: '星辰極光 · 聖潔白玉黃金神道（終極 10 關）',
+        skyTop: 0x101338, skyMid: 0x3b2d75, skyHorizon: 0xf7d070, sunColor: 0xffffff,
+        fogColor: 0x6b5699, fogDensity: 0.0034,
+        hemiSky: 0xfff5d6, hemiGround: 0x3d3166, dirColor: 0xfff0b8,
+        woodBase: '#f5f0e6', woodDark: '#d4af37', woodLight: '#ffffff',
+        railColor: 0xe6b84c, trestleColor: 0xc99c38, rivetColor: 0x74c0fc,
+        waterColor: 0x2c285e, mtnLow: 0x3b356b, mtnMid: 0x66589e, mtnHigh: 0xf5d77f,
+        dustColor: 0xffe066, cloudColor: 'rgba(255,244,200,0.85)',
+        hasSpeedPads: true
+      }
+    ];
+
+    const SAVE_KEY = 'rolling_fun_sky_adventure_v1';
+    let saveState = {
+      completed: [[], [], [], [], []], // 每個主題已通關的關卡索引陣列 (0-based)
+      totalScore: 0,
+      skin: 0,
+      sensitivity: 0.85
+    };
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.completed) && parsed.completed.length === 5) {
+            saveState.completed = parsed.completed.map(arr => Array.isArray(arr) ? [...new Set(arr)] : []);
+          }
+          if (typeof parsed.totalScore === 'number') saveState.totalScore = parsed.totalScore;
+          if (typeof parsed.skin === 'number') saveState.skin = clamp(parsed.skin, 0, 2);
+          if (typeof parsed.sensitivity === 'number') saveState.sensitivity = clamp(parsed.sensitivity, 0.4, 1.8);
+        }
+      } catch (e) {
+        console.warn('讀取進度失敗:', e);
+      }
+    }
+
+    function persistProgress() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(saveState));
+      } catch (e) {
+        console.warn('儲存進度失敗:', e);
+      }
+    }
+
+    function getMainClearedCount() {
+      let sum = 0;
+      for (let t = 0; t < 4; t++) sum += saveState.completed[t].length;
+      return sum;
+    }
+
+    function isDivineUnlocked() {
+      return getMainClearedCount() >= 80;
+    }
+
+    function isLevelCleared(tIdx, lIdx) {
+      return saveState.completed[tIdx]?.includes(lIdx) || false;
+    }
+
+    function getNextPlayableLevel(tIdx) {
+      const maxL = THEMES[tIdx].count;
+      for (let i = 0; i < maxL; i++) {
+        if (!isLevelCleared(tIdx, i)) return i;
+      }
+      return maxL - 1;
+    }
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    loadProgress();
+
+    // ==========================================
+    // 2. Three.js 渲染器、天空穹頂與動態主題切換器
+    // ==========================================
+    const scene = new T.Scene();
+    scene.fog = new T.FogExp2(0xe6be8a, 0.0038);
+
+    const camera = new T.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1200);
+    const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    document.body.prepend(renderer.domElement);
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    const sunDir = new T.Vector3(-0.35, 0.34, -0.87).normalize();
+    const skyGeo = new T.SphereGeometry(750, 32, 24);
+    const skyMat = new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
+      uniforms: {
+        topColor: { value: new T.Color(0x1e609c) },
+        midColor: { value: new T.Color(0x74b5d8) },
+        horizonColor: { value: new T.Color(0xffcf87) },
+        sunColor: { value: new T.Color(0xfff3cc) },
+        sunDir: { value: sunDir },
+        starIntensity: { value: 0.0 }
+      },
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 midColor;
+        uniform vec3 horizonColor;
+        uniform vec3 sunColor;
+        uniform vec3 sunDir;
+        uniform float starIntensity;
+        varying vec3 vWorldPos;
+        float hash(vec3 p) {
+          p = fract(p * 0.3183099 + 0.1);
+          p *= 17.0;
+          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+        void main() {
+          vec3 dir = normalize(vWorldPos);
+          float h = clamp(dir.y, 0.0, 1.0);
+          vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.26, h));
+          col = mix(col, topColor, smoothstep(0.22, 0.85, h));
+          float sunAmt = max(dot(dir, sunDir), 0.0);
+          col += sunColor * pow(sunAmt, 12.0) * 0.45;
+          col += vec3(1.0, 0.96, 0.85) * pow(sunAmt, 140.0) * 1.1;
+          if (starIntensity > 0.01 && h > 0.12) {
+            float st = hash(floor(dir * 260.0));
+            if (st > 0.996) col += vec3(1.0, 0.95, 0.8) * starIntensity * smoothstep(0.12, 0.5, h);
+          }
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    const skyDome = new T.Mesh(skyGeo, skyMat);
+    scene.add(skyDome);
+
+    function createGlowTexture(inner, mid, outer) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(128, 128, 4, 128, 128, 128);
+      grad.addColorStop(0, inner);
+      grad.addColorStop(0.28, mid);
+      grad.addColorStop(1, outer);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 256);
+      const tex = new T.CanvasTexture(c);
+      tex.colorSpace = T.SRGBColorSpace;
+      return tex;
+    }
+
+    const sunHalo = new T.Sprite(new T.SpriteMaterial({
+      map: createGlowTexture('rgba(255,252,235,1)', 'rgba(255,212,125,0.55)', 'rgba(255,180,80,0)'),
+      transparent: true, blending: T.AdditiveBlending, depthWrite: false
+    }));
+    sunHalo.scale.set(220, 220, 1);
+    scene.add(sunHalo);
+
+    const pmrem = new T.PMREMGenerator(renderer);
+    const envScene = new T.Scene();
+    envScene.add(new T.Mesh(skyGeo, skyMat));
+    const envSunSphere = new T.Mesh(
+      new T.SphereGeometry(35, 16, 16),
+      new T.MeshBasicMaterial({ color: 0xfff5d6 })
+    );
+    envSunSphere.position.copy(sunDir).multiplyScalar(400);
+    envScene.add(envSunSphere);
+
+    function refreshEnvMap() {
+      if (scene.environment) scene.environment.dispose();
+      scene.environment = pmrem.fromScene(envScene).texture;
+    }
+    refreshEnvMap();
+
+    const hemiLight = new T.HemisphereLight(0xffe9c2, 0x3b635a, 1.65);
+    scene.add(hemiLight);
+
+    const sun = new T.DirectionalLight(0xffd796, 3.2);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0005;
+    Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 5, far: 180 });
+    scene.add(sun, sun.target);
+
+    // 確定性偽隨機產生器（讓每一關地形固定可重現）
+    function makeRng(seedVal) {
+      let s = (seedVal >>> 0) || 1;
+      return () => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    // ==========================================
+    // 3. 主題自適應木紋/石材材質與奇幻場景
+    // ==========================================
+    const woodMat = new T.MeshStandardMaterial({ bumpScale: 0.035, roughness: 0.56, metalness: 0.08 });
+    const railWoodMat = new T.MeshStandardMaterial({ bumpScale: 0.025, roughness: 0.48, metalness: 0.14 });
+    const trestleWoodMat = new T.MeshStandardMaterial({ roughness: 0.78, metalness: 0.06 });
+    const rivetGoldMat = new T.MeshStandardMaterial({ roughness: 0.24, metalness: 0.85 });
+    const jumpSignMat = new T.MeshStandardMaterial({
+      color: 0xffd43b, emissive: 0xff922b, emissiveIntensity: 0.65, roughness: 0.28, metalness: 0.4
+    });
+    const speedPadMat = new T.MeshStandardMaterial({
+      color: 0x38d9a9, emissive: 0x0ca678, emissiveIntensity: 0.75, roughness: 0.2, metalness: 0.5
+    });
+
+    function updateTrackTextures(theme) {
+      const r = makeRng(777);
+      const w = 512, h = 256;
+      const colorCanvas = document.createElement('canvas');
+      colorCanvas.width = w; colorCanvas.height = h;
+      const ctx = colorCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = w; bumpCanvas.height = h;
+      const bctx = bumpCanvas.getContext('2d');
+
+      ctx.fillStyle = theme.woodBase;
+      ctx.fillRect(0, 0, w, h);
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, w, h);
+
+      for (let i = 0; i < 380; i++) {
+        const y = r() * h;
+        const dark = i % 3 === 0;
+        ctx.strokeStyle = dark ? theme.woodDark : theme.woodLight;
+        ctx.globalAlpha = 0.22 + r() * 0.22;
+        ctx.lineWidth = 1 + r() * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(w * 0.33, y + (r() - 0.5) * 8, w * 0.66, y + (r() - 0.5) * 8, w, y);
+        ctx.stroke();
+
+        bctx.strokeStyle = dark ? '#555555' : '#aaaaaa';
+        bctx.globalAlpha = 0.24;
+        bctx.beginPath();
+        bctx.moveTo(0, y);
+        bctx.lineTo(w, y);
+        bctx.stroke();
+      }
+
+      // 中央引導線
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = '#fff5db';
+      ctx.fillRect(0, h * 0.48, w, h * 0.04);
+
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = theme.woodDark;
+      bctx.globalAlpha = 0.85;
+      bctx.fillStyle = '#181818';
+      for (let px = 0; px < w; px += 64) {
+        ctx.fillRect(px, 0, 2, h);
+        bctx.fillRect(px, 0, 3, h);
+      }
+
+      if (woodMat.map) woodMat.map.dispose();
+      if (woodMat.bumpMap) woodMat.bumpMap.dispose();
+
+      const map = new T.CanvasTexture(colorCanvas);
+      map.colorSpace = T.SRGBColorSpace;
+      map.wrapS = map.wrapT = T.RepeatWrapping;
+
+      const bumpMap = new T.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = bumpMap.wrapT = T.RepeatWrapping;
+
+      woodMat.map = map;
+      woodMat.bumpMap = bumpMap;
+      woodMat.metalness = theme.id === 'divine' ? 0.25 : 0.08;
+      woodMat.roughness = theme.id === 'divine' ? 0.35 : 0.56;
+      woodMat.needsUpdate = true;
+
+      railWoodMat.color.setHex(theme.railColor);
+      railWoodMat.bumpMap = bumpMap;
+      railWoodMat.needsUpdate = true;
+      trestleWoodMat.color.setHex(theme.trestleColor);
+      rivetGoldMat.color.setHex(theme.rivetColor);
+    }
+
+    // 環境群組（依主題重建地貌、浮空建築與粒子氛圍）
+    const env = new T.Group();
+    scene.add(env);
+
+    const wfCanvas = document.createElement('canvas');
+    wfCanvas.width = 64; wfCanvas.height = 256;
+    const wfc = wfCanvas.getContext('2d');
+    const wfGrad = wfc.createLinearGradient(0, 0, 64, 0);
+    wfGrad.addColorStop(0, 'rgba(160,235,255,0.1)');
+    wfGrad.addColorStop(0.5, 'rgba(235,252,255,0.92)');
+    wfGrad.addColorStop(1, 'rgba(160,235,255,0.1)');
+    wfc.fillStyle = wfGrad;
+    wfc.fillRect(0, 0, 64, 256);
+    const waterfallTex = new T.CanvasTexture(wfCanvas);
+    waterfallTex.wrapS = waterfallTex.wrapT = T.RepeatWrapping;
+    const waterfallMat = new T.MeshBasicMaterial({
+      map: waterfallTex, transparent: true, opacity: 0.82, side: T.DoubleSide
+    });
+
+    let clouds = [];
+    let floatingLandmarks = [];
+    const dustCount = 260;
+    const dustGeo = new T.BufferGeometry();
+    const dustPos = new Float32Array(dustCount * 3);
+    const dRng = makeRng(909);
+    for (let i = 0; i < dustCount; i++) {
+      dustPos[i * 3] = (dRng() - 0.5) * 75;
+      dustPos[i * 3 + 1] = -8 + dRng() * 34;
+      dustPos[i * 3 + 2] = -dRng() * 240 + 20;
+    }
+    dustGeo.setAttribute('position', new T.BufferAttribute(dustPos, 3));
+    const dustMat = new T.PointsMaterial({
+      color: 0xffe699, size: 0.48,
+      map: createGlowTexture('rgba(255,250,220,1)', 'rgba(255,215,110,0.6)', 'rgba(255,200,80,0)'),
+      transparent: true, blending: T.AdditiveBlending, depthWrite: false
+    });
+    const dustPoints = new T.Points(dustGeo, dustMat);
+    scene.add(dustPoints);
+
+    function createThemedMountainGeo(radius, height, radialSegs, theme, r) {
+      const geo = new T.ConeGeometry(radius, height, radialSegs, 6);
+      const pos = geo.attributes.position;
+      const colors = [];
+      const cLow = new T.Color(theme.mtnLow);
+      const cMid = new T.Color(theme.mtnMid);
+      const cHigh = new T.Color(theme.mtnHigh);
+
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+        const factor = (vy + height / 2) / height;
+        if (factor < 0.95 && theme.id !== 'desert') {
+          const jitter = 1 + 0.18 * Math.sin(vx * 0.35 + vz * 0.25);
+          pos.setX(i, vx * jitter);
+          pos.setZ(i, vz * jitter);
+        }
+        const col = new T.Color().copy(cLow);
+        if (factor > 0.32) col.lerp(cMid, Math.min(1, (factor - 0.32) * 1.8));
+        if (factor > 0.70) col.lerp(cHigh, (factor - 0.70) * 3.2);
+        colors.push(col.r, col.g, col.b);
+      }
+      geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    let appliedThemeIdx = -1;
+    function applyThemeEnvironment(tIdx, force = false) {
+      if (appliedThemeIdx === tIdx && !force) return;
+      appliedThemeIdx = tIdx;
+      const theme = THEMES[tIdx];
+
+      skyMat.uniforms.topColor.value.setHex(theme.skyTop);
+      skyMat.uniforms.midColor.value.setHex(theme.skyMid);
+      skyMat.uniforms.horizonColor.value.setHex(theme.skyHorizon);
+      skyMat.uniforms.sunColor.value.setHex(theme.sunColor);
+      skyMat.uniforms.starIntensity.value = theme.id === 'divine' ? 1.0 : (theme.id === 'canyon' ? 0.35 : 0.0);
+
+      scene.fog.color.setHex(theme.fogColor);
+      scene.fog.density = theme.fogDensity;
+
+      hemiLight.color.setHex(theme.hemiSky);
+      hemiLight.groundColor.setHex(theme.hemiGround);
+      sun.color.setHex(theme.dirColor);
+      dustMat.color.setHex(theme.dustColor);
+
+      refreshEnvMap();
+      updateTrackTextures(theme);
+
+      // 重建環境地景
+      for (const child of [...env.children]) env.remove(child);
+      clouds = [];
+      floatingLandmarks = [];
+
+      const r = makeRng(1000 + tIdx * 131);
+      const mountainMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, flatShading: theme.id !== 'desert' });
+      const foliageMat1 = new T.MeshStandardMaterial({ color: theme.mtnMid, roughness: 0.78 });
+      const foliageMat2 = new T.MeshStandardMaterial({ color: theme.mtnHigh, roughness: 0.72 });
+      const trunkMat = new T.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.9 });
+      const landmarkMat = new T.MeshStandardMaterial({
+        color: theme.id === 'divine' ? 0xfff5d6 : (theme.id === 'desert' ? 0xe0a96d : 0x9c8e78),
+        roughness: theme.id === 'divine' ? 0.28 : 0.82,
+        metalness: theme.id === 'divine' ? 0.65 : 0.05
+      });
+
+      const segs = theme.id === 'desert' ? 16 : (theme.id === 'canyon' ? 6 : 9);
+      for (let i = 0; i < 82; i++) {
+        const side = r() < 0.5 ? -1 : 1;
+        const x = side * (28 + r() * 175);
+        const z = -r() * 440 + 40;
+        const h = theme.id === 'desert' ? (14 + r() * 28) : (24 + r() * 62);
+        const rad = theme.id === 'desert' ? (24 + r() * 34) : (14 + r() * 25);
+
+        const m = new T.Mesh(createThemedMountainGeo(rad, h, segs, theme, r), mountainMat);
+        m.position.set(x, -42 + h / 2, z);
+        m.rotation.y = r() * Math.PI * 2;
+        env.add(m);
+
+        // 植被或沙漠仙人掌/巨石裝飾
+        if (i < 55 && theme.id !== 'desert' && theme.id !== 'divine') {
+          const treeCount = theme.id === 'jungle' ? 6 : 3;
+          for (let j = 0; j < treeCount; j++) {
+            const tx = x + (r() - 0.5) * rad * 0.75;
+            const tz = z + (r() - 0.5) * rad * 0.75;
+            const ty = -42 + h * 0.62;
+            const trunk = new T.Mesh(new T.CylinderGeometry(0.18, 0.34, 2.4, 6), trunkMat);
+            trunk.position.set(tx, ty, tz);
+            const crown = new T.Mesh(
+              new T.DodecahedronGeometry((theme.id === 'jungle' ? 2.2 : 1.7) + r() * 0.9, 1),
+              j % 2 === 0 ? foliageMat2 : foliageMat1
+            );
+            crown.position.set(tx, ty + 2.3, tz);
+            env.add(trunk, crown);
+          }
+        }
+
+        // 天空之城與叢林探險瀑布
+        if ((theme.id === 'sky' || theme.id === 'jungle') && i % 6 === 0 && Math.abs(x) < 95) {
+          const wf = new T.Mesh(new T.PlaneGeometry(3.8, h * 0.68), waterfallMat);
+          wf.position.set(x - side * (rad * 0.38), -42 + h * 0.36, z + 2);
+          wf.rotation.y = side > 0 ? -0.55 : 0.55;
+          env.add(wf);
+        }
+      }
+
+      // 主題專屬空中/遠景地標（天空石拱 / 叢林巨木浮島 / 沙漠金字塔 / 峽谷晶柱 / 神之領域光環神殿）
+      for (let i = 0; i < 9; i++) {
+        const lm = new T.Group();
+        const side = i % 2 === 0 ? -1 : 1;
+        lm.position.set(side * (34 + r() * 48), theme.id === 'desert' ? -38 : (8 + r() * 20), -35 - i * 42);
+
+        if (theme.id === 'desert') {
+          const pyr = new T.Mesh(new T.ConeGeometry(14 + r() * 6, 22 + r() * 10, 4), landmarkMat);
+          pyr.position.y = 10;
+          pyr.rotation.y = Math.PI / 4;
+          lm.add(pyr);
+        } else if (theme.id === 'divine') {
+          const haloRing = new T.Mesh(new T.TorusGeometry(7.5, 0.35, 12, 36), landmarkMat);
+          const innerRing = new T.Mesh(new T.TorusGeometry(4.5, 0.22, 10, 28), landmarkMat);
+          innerRing.rotation.y = Math.PI / 3;
+          lm.add(haloRing, innerRing);
+        } else {
+          const base = new T.Mesh(new T.ConeGeometry(8 + r() * 4, 14, 7), mountainMat);
+          base.rotation.x = Math.PI;
+          base.position.y = -7;
+          const cap = new T.Mesh(new T.CylinderGeometry(8.2, 8.2, 1.2, 7), foliageMat2);
+          const pL = new T.Mesh(new T.BoxGeometry(1.4, 6.5, 1.4), landmarkMat);
+          pL.position.set(-2.6, 3.6, 0);
+          const pR = new T.Mesh(new T.BoxGeometry(1.4, 6.5, 1.4), landmarkMat);
+          pR.position.set(2.6, 3.6, 0);
+          const lintel = new T.Mesh(new T.BoxGeometry(7.6, 1.3, 1.8), landmarkMat);
+          lintel.position.set(0, 7.2, 0);
+          lm.add(base, cap, pL, pR, lintel);
+        }
+        env.add(lm);
+        floatingLandmarks.push({ mesh: lm, baseY: lm.position.y, phase: r() * Math.PI * 2, spin: theme.id === 'divine' });
+      }
+
+      // 谷底雲海/水麵/沙海
+      const water = new T.Mesh(
+        new T.PlaneGeometry(1300, 1300),
+        new T.MeshStandardMaterial({ color: theme.waterColor, roughness: theme.id === 'desert' ? 0.85 : 0.25, metalness: theme.id === 'desert' ? 0.05 : 0.6 })
+      );
+      water.rotation.x = -Math.PI / 2;
+      water.position.set(0, -43, -200);
+      env.add(water);
+
+      // 晨霧與浮雲
+      const cloudTex = createGlowTexture(theme.cloudColor, 'rgba(255,235,200,0.32)', 'rgba(255,220,180,0)');
+      for (let i = 0; i < 40; i++) {
+        const g = new T.Group();
+        const isValleyMist = i < 22;
+        g.position.set(
+          (r() - 0.5) * 340,
+          isValleyMist ? (-28 + r() * 16) : (10 + r() * 36),
+          -r() * 420 + 30
+        );
+        for (let j = 0; j < 3; j++) {
+          const sp = new T.Sprite(new T.SpriteMaterial({
+            map: cloudTex, transparent: true, opacity: isValleyMist ? 0.58 : 0.45, depthWrite: false
+          }));
+          const sx = (isValleyMist ? 38 : 26) + r() * 22;
+          sp.scale.set(sx, sx * 0.4, 1);
+          sp.position.set((j - 1) * 10, (r() - 0.5) * 2.5, (r() - 0.5) * 6);
+          g.add(sp);
+        }
+        env.add(g);
+        clouds.push({ group: g, speed: (isValleyMist ? 0.9 : 1.5) + r() * 0.8 });
+      }
+    }
+
+    // ==========================================
+    // 4. 高光澤清漆玻璃滾球、外觀與衝擊波特效
+    // ==========================================
+    const BALL_SKINS = [
+      { id: 'azure', name: '琉璃藍星', c1: '#1c7ed6', c2: '#74c0fc', star: '#ffe066', trail: 0x5cc8ff },
+      { id: 'amber', name: '金曦琥珀', c1: '#e67700', c2: '#ffd43b', star: '#fff9db', trail: 0xffc94d },
+      { id: 'coral', name: '珊瑚彩紋', c1: '#e03131', c2: '#ff8787', star: '#96f2d7', trail: 0xff758f }
+    ];
+    let currentSkin = saveState.skin;
+
+    function createMarbleTexture(skin) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 256;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 512, 256);
+      grad.addColorStop(0, skin.c1);
+      grad.addColorStop(0.5, skin.c2);
+      grad.addColorStop(1, skin.c1);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 512, 256);
+
+      g.strokeStyle = skin.star;
+      g.lineWidth = 14;
+      g.globalAlpha = 0.78;
+      g.beginPath();
+      for (let x = 0; x <= 512; x += 8) {
+        const y = 128 + Math.sin((x / 512) * Math.PI * 4) * 52;
+        if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.stroke();
+
+      g.fillStyle = skin.star;
+      for (let i = 0; i < 18; i++) {
+        const sx = (i * 59 + 24) % 512;
+        const sy = 40 + ((i * 83) % 176);
+        g.beginPath();
+        g.arc(sx, sy, 5 + (i % 4) * 2, 0, Math.PI * 2);
+        g.fill();
+      }
+      const tex = new T.CanvasTexture(c);
+      tex.colorSpace = T.SRGBColorSpace;
+      return tex;
+    }
+
+    const ballMat = new T.MeshPhysicalMaterial({
+      map: createMarbleTexture(BALL_SKINS[currentSkin]),
+      roughness: 0.08, metalness: 0.12,
+      clearcoat: 1.0, clearcoatRoughness: 0.05, reflectivity: 1.0
+    });
+
+    const ballRadius = 0.62;
+    const ball = new T.Mesh(new T.SphereGeometry(ballRadius, 48, 32), ballMat);
+    ball.castShadow = true;
+    scene.add(ball);
+
+    const shockwaves = [];
+    const shockGeo = new T.RingGeometry(0.35, 0.58, 32);
+    shockGeo.rotateX(-Math.PI / 2);
+
+    function spawnShockwave(px, py, pz, scaleMax = 2.6, colorHex = 0xffe082) {
+      const m = new T.Mesh(shockGeo, new T.MeshBasicMaterial({
+        color: colorHex, transparent: true, opacity: 0.9, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false
+      }));
+      m.position.set(px, py + 0.04, pz);
+      scene.add(m);
+      shockwaves.push({ mesh: m, life: 0.36, maxLife: 0.36, scaleMax });
+    }
+
+    const trailPool = [];
+    const trailMat = new T.SpriteMaterial({
+      map: createGlowTexture('rgba(255,255,255,0.95)', 'rgba(130,220,255,0.5)', 'rgba(100,200,255,0)'),
+      transparent: true, blending: T.AdditiveBlending, depthWrite: false
+    });
+    for (let i = 0; i < 28; i++) {
+      const sp = new T.Sprite(trailMat.clone());
+      sp.visible = false;
+      scene.add(sp);
+      trailPool.push({ mesh: sp, life: 0 });
+    }
+    let trailIdx = 0;
+
+    function applyBallSkin(idx) {
+      currentSkin = idx;
+      saveState.skin = idx;
+      persistProgress();
+      const skin = BALL_SKINS[idx];
+      if (ballMat.map) ballMat.map.dispose();
+      ballMat.map = createMarbleTexture(skin);
+      ballMat.needsUpdate = true;
+      for (const t of trailPool) t.mesh.material.color.setHex(skin.trail);
+    }
+    applyBallSkin(currentSkin);
+
+    // ==========================================
+    // 5. 90道程序化關卡參數產生器 (4大主題×20關 + 隱藏10關)
+    // ==========================================
+    let selectedTheme = 0;
+    let selectedLevel = 0;
+
+    // 預設選中玩家尚未通關的第一個關卡
+    for (let t = 0; t < 4; t++) {
+      const nextL = getNextPlayableLevel(t);
+      if (!isLevelCleared(t, nextL)) {
+        selectedTheme = t;
+        selectedLevel = nextL;
+        break;
+      }
+    }
+
+    function getLevelSpec(tIdx, lIdx) {
+      const r = makeRng(20260000 + tIdx * 1000 + lIdx * 17);
+      const progress = lIdx / Math.max(1, THEMES[tIdx].count - 1); // 0.0 ~ 1.0
+
+      // 基礎參數隨主題與關卡數漸進提升難度
+      const baseLen = [110, 128, 145, 162, 185][tIdx];
+      const len = Math.round(baseLen + lIdx * (tIdx === 4 ? 5.5 : 3.2));
+
+      const baseAmp = [1.6, 2.6, 3.6, 4.6, 5.2][tIdx];
+      const amp = baseAmp + progress * 2.4;
+
+      const freq = [0.044, 0.050, 0.055, 0.062, 0.066][tIdx] + progress * 0.012;
+      const freq2 = freq * (1.65 + r() * 0.45);
+      const phase2 = r() * Math.PI * 2;
+      const amp2 = (tIdx === 0 && lIdx < 6) ? 0 : (0.5 + progress * 1.6);
+
+      // 天空之城 1-1 從超寬 11.5 起步，隨關卡漸進收窄至極限挑戰寬度
+      const startW = [11.5, 9.6, 8.6, 7.8, 6.8][tIdx];
+      const endW = [8.2, 7.0, 6.2, 5.5, 4.8][tIdx];
+      const w = startW - (startW - endW) * progress;
+
+      const narrow = 0.10 + progress * 0.14;
+      const h = [1.8, 3.4, 4.8, 5.8, 6.8][tIdx] + progress * 2.4;
+      const maxVz = [13.5, 15.2, 16.8, 19.2, 20.5][tIdx] + progress * 2.0;
+
+      // 缺口配置：天空之城前 5 關無缺口，讓新手完全適應手感
+      const gaps = [];
+      let gapCount = 0;
+      if (tIdx === 0) {
+        gapCount = lIdx < 5 ? 0 : (lIdx < 13 ? 1 : 2);
+      } else if (tIdx === 1) {
+        gapCount = lIdx < 4 ? 1 : (lIdx < 14 ? 2 : 3);
+      } else if (tIdx === 2 || tIdx === 3) {
+        gapCount = lIdx < 6 ? 2 : (lIdx < 15 ? 3 : 4);
+      } else {
+        gapCount = 3 + Math.floor(lIdx / 3); // 神之領域 3~6 處連續飛躍
+      }
+
+      if (gapCount > 0) {
+        const usableStart = 28;
+        const usableEnd = len - 18;
+        const span = (usableEnd - usableStart) / gapCount;
+        for (let g = 0; g < gapCount; g++) {
+          const gs = usableStart + g * span + span * (0.25 + r() * 0.35);
+          const gapWidth = clamp(2.8 + tIdx * 0.35 + progress * 1.1, 2.8, 4.6);
+          gaps.push([gs, gs + gapWidth]);
+        }
+      }
+
+      // 加速板配置（沙漠之丘、極速峽谷、神之領域）
+      const speedPads = [];
+      if (THEMES[tIdx].hasSpeedPads) {
+        const padCount = 2 + Math.floor(progress * 3);
+        for (let p = 0; p < padCount; p++) {
+          const ps = 22 + ((len - 40) / padCount) * p + r() * 8;
+          if (!gaps.some(([a, b]) => ps > a - 4 && ps < b + 4)) {
+            speedPads.push(ps);
+          }
+        }
+      }
+
+      return { len, amp, freq, freq2, phase2, amp2, w, narrow, h, maxVz, gaps, speedPads };
+    }
+
+    let currentSpec = getLevelSpec(0, 0);
+
+    function center(s) {
+      const l = currentSpec;
+      const ramp = Math.min(1, Math.max(0, s) / 18);
+      return (l.amp * Math.sin(s * l.freq) + l.amp2 * Math.sin(s * l.freq2 + l.phase2)) * ramp;
+    }
+    function height(s) {
+      const l = currentSpec;
+      const ramp = Math.min(1, Math.max(0, s) / 18);
+      return l.h * Math.sin(s * l.freq * 0.92) * ramp;
+    }
+    function width(s) {
+      const l = currentSpec;
+      return l.w * (1 - l.narrow * Math.pow(Math.sin(s * 0.05), 4));
+    }
+    function gap(s) {
+      return currentSpec.gaps.some(([a, b]) => s > a && s < b);
+    }
+
+    // ==========================================
+    // 6. 建構 3D 軌道、橋墩、加速板與收集晶珠
+    // ==========================================
+    const road = new T.Group();
+    scene.add(road);
+
+    let collectibles = [];
+    let speedPadMeshes = [];
+    const burstParticles = [];
+    const orbColors = [0xff5964, 0xffd166, 0x06d6a0, 0x38b6ff, 0xc77dff];
+    const orbGeo = new T.SphereGeometry(0.36, 24, 16);
+    const orbRingGeo = new T.TorusGeometry(0.48, 0.032, 8, 24);
+
+    function spawnBurst(pos, colorHex) {
+      for (let i = 0; i < 14; i++) {
+        const sp = new T.Sprite(new T.SpriteMaterial({
+          map: createGlowTexture('rgba(255,255,255,1)', 'rgba(255,230,140,0.8)', 'rgba(255,200,80,0)'),
+          color: colorHex, transparent: true, blending: T.AdditiveBlending, depthWrite: false
+        }));
+        sp.position.copy(pos);
+        sp.scale.setScalar(0.55);
+        scene.add(sp);
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2.5 + Math.random() * 5.5;
+        burstParticles.push({
+          mesh: sp,
+          vx: Math.cos(angle) * speed,
+          vy: 2.5 + Math.random() * 4.5,
+          vz: Math.sin(angle) * speed,
+          life: 0.65
+        });
+      }
+    }
+
+    function build() {
+      applyThemeEnvironment(selectedTheme);
+      currentSpec = getLevelSpec(selectedTheme, selectedLevel);
+
+      for (const o of [...road.children]) road.remove(o);
+      collectibles = [];
+      speedPadMeshes = [];
+
+      const l = currentSpec;
+      const step = 0.65;
+      let segCount = 0;
+
+      const plankGeo = new T.BoxGeometry(1, 0.34, step + 0.06);
+      const railGeo = new T.BoxGeometry(0.22, 0.32, step + 0.08);
+      const rivetGeo = new T.SphereGeometry(0.06, 8, 6);
+      const sleeperGeo = new T.BoxGeometry(1, 0.28, 0.32);
+      const postGeo = new T.CylinderGeometry(0.14, 0.18, 1, 6);
+
+      for (let s = -4; s <= l.len + 4; s += step) {
+        if (gap(s)) continue;
+        segCount++;
+
+        const w = width(s);
+        const cx = center(s);
+        const cy = height(s);
+        const slopeX = Math.atan2(height(s + 0.1) - height(s - 0.1), 0.2);
+        const curveYaw = -Math.atan2(center(s + 0.1) - center(s - 0.1), 0.2);
+
+        const plank = new T.Mesh(plankGeo, woodMat);
+        plank.scale.x = w;
+        plank.position.set(cx, cy - 0.17, -s);
+        plank.rotation.set(slopeX, curveYaw, 0, 'YXZ');
+        plank.receiveShadow = true;
+        road.add(plank);
+
+        for (const side of [-1, 1]) {
+          const rx = cx + side * (w / 2 - 0.08);
+          const rail = new T.Mesh(railGeo, railWoodMat);
+          rail.position.set(rx, cy + 0.10, -s);
+          rail.rotation.set(slopeX, curveYaw, 0, 'YXZ');
+          rail.castShadow = true;
+          rail.receiveShadow = true;
+          road.add(rail);
+
+          if (segCount % 2 === 0) {
+            const rivet = new T.Mesh(rivetGeo, rivetGoldMat);
+            rivet.position.set(rx, cy + 0.27, -s);
+            road.add(rivet);
+          }
+        }
+
+        // 木質桁架高架橋墩
+        if (segCount % 6 === 0 && s >= 0 && s <= l.len) {
+          const sleeper = new T.Mesh(sleeperGeo, trestleWoodMat);
+          sleeper.scale.x = w + 0.6;
+          sleeper.position.set(cx, cy - 0.45, -s);
+          road.add(sleeper);
+
+          const valleyFloor = -42;
+          const postH = cy - valleyFloor;
+          if (postH > 2) {
+            const halfSpan = w * 0.44;
+            const splay = 1.6;
+            for (const side of [-1, 1]) {
+              const p = new T.Mesh(postGeo, trestleWoodMat);
+              p.scale.y = postH;
+              p.position.set(cx + side * (halfSpan + splay * 0.5), cy - postH / 2 - 0.4, -s);
+              p.rotation.z = side * Math.atan2(splay, postH);
+              road.add(p);
+            }
+
+            const tierH = 6.5;
+            const tiers = Math.min(6, Math.floor(postH / tierH));
+            for (let t = 0; t < tiers; t++) {
+              const ty = cy - 0.5 - (t + 0.5) * tierH;
+              const spanAtT = halfSpan * 2 + (t / tiers) * splay * 2 + 0.4;
+              const beam = new T.Mesh(new T.BoxGeometry(spanAtT, 0.22, 0.22), trestleWoodMat);
+              beam.position.set(cx, ty - tierH * 0.48, -s);
+              road.add(beam);
+
+              const diagLen = Math.hypot(spanAtT, tierH);
+              const diagAngle = Math.atan2(tierH, spanAtT);
+              for (const dSide of [-1, 1]) {
+                const brace = new T.Mesh(new T.BoxGeometry(diagLen, 0.14, 0.14), trestleWoodMat);
+                brace.position.set(cx, ty, -s);
+                brace.rotation.z = dSide * diagAngle;
+                road.add(brace);
+              }
+            }
+          }
+        }
+      }
+
+      // 加速光帶配置
+      for (const ps of l.speedPads) {
+        const px = center(ps);
+        const py = height(ps) + 0.04;
+        const pw = width(ps) * 0.52;
+        const pad = new T.Mesh(new T.BoxGeometry(pw, 0.06, 2.2), speedPadMat);
+        pad.position.set(px, py, -ps);
+        road.add(pad);
+        speedPadMeshes.push({ s: ps, x: px, w: pw, triggered: false });
+      }
+
+      // 斷裂缺口前的發光起跳提示板與空中晶珠
+      for (const [gapStart, gapEnd] of l.gaps) {
+        const markerS = gapStart - 1.3;
+        const mx = center(markerS);
+        const my = height(markerS) + 0.04;
+        const mw = width(markerS) * 0.72;
+        const strip = new T.Mesh(new T.BoxGeometry(mw, 0.06, 0.45), jumpSignMat);
+        strip.position.set(mx, my, -markerS);
+        road.add(strip);
+
+        const midS = (gapStart + gapEnd) * 0.5;
+        const orbGroup = new T.Group();
+        const ox = center(midS);
+        const oy = height(midS) + 2.1;
+        const oz = -midS;
+        orbGroup.position.set(ox, oy, oz);
+        const orbMesh = new T.Mesh(orbGeo, new T.MeshPhysicalMaterial({
+          color: 0xffd166, emissive: 0xff922b, emissiveIntensity: 0.5, roughness: 0.1, clearcoat: 1.0
+        }));
+        const ringMesh = new T.Mesh(orbRingGeo, rivetGoldMat);
+        ringMesh.rotation.x = Math.PI / 2;
+        orbGroup.add(orbMesh, ringMesh);
+        road.add(orbGroup);
+        collectibles.push({
+          mesh: orbGroup, x: ox, y: oy, z: oz, baseY: oy, phase: midS, color: 0xffd166, collected: false
+        });
+      }
+
+      // 沿途彩虹晶珠
+      let orbIdx = 0;
+      for (let s = 10; s < l.len - 6; s += 4.8) {
+        if (gap(s) || gap(s - 1.6) || gap(s + 1.6)) continue;
+        orbIdx++;
+        const spread = selectedTheme === 0 ? 0.35 : 0.48;
+        const offsetRatio = Math.sin(s * 0.2) * spread;
+        const ox = center(s) + offsetRatio * (width(s) * 0.4);
+        const isHighOrb = orbIdx % 4 === 0;
+        const oy = height(s) + (isHighOrb ? 1.85 : 0.50);
+        const oz = -s;
+
+        const cHex = orbColors[Math.floor(s) % orbColors.length];
+        const orbGroup = new T.Group();
+        orbGroup.position.set(ox, oy, oz);
+
+        const orbMesh = new T.Mesh(orbGeo, new T.MeshPhysicalMaterial({
+          color: cHex, emissive: cHex, emissiveIntensity: 0.35, roughness: 0.1, metalness: 0.1, clearcoat: 1.0
+        }));
+        const ringMesh = new T.Mesh(orbRingGeo, rivetGoldMat);
+        ringMesh.rotation.x = Math.PI / 2;
+        orbGroup.add(orbMesh, ringMesh);
+        road.add(orbGroup);
+
+        collectibles.push({
+          mesh: orbGroup, x: ox, y: oy, z: oz, baseY: oy, phase: s * 0.5, color: cHex, collected: false
+        });
+      }
+
+      // 終點黃金光門拱門
+      const endX = center(l.len), endY = height(l.len), endW = width(l.len);
+      const finishPad = new T.Mesh(new T.BoxGeometry(endW, 0.08, 1.4), rivetGoldMat);
+      finishPad.position.set(endX, endY + 0.05, -l.len);
+      road.add(finishPad);
+
+      const archGroup = new T.Group();
+      archGroup.position.set(endX, endY, -l.len);
+      for (const side of [-1, 1]) {
+        const col = new T.Mesh(new T.CylinderGeometry(0.28, 0.34, 4.6, 12), rivetGoldMat);
+        col.position.set(side * (endW / 2 - 0.1), 2.3, 0);
+        archGroup.add(col);
+      }
+      const topArch = new T.Mesh(new T.TorusGeometry(endW / 2 - 0.1, 0.26, 12, 32, Math.PI), rivetGoldMat);
+      topArch.position.set(0, 4.5, 0);
+      archGroup.add(topArch);
+      road.add(archGroup);
+    }
+
+    // ==========================================
+    // 7. 物理引擎、傾斜平衡與點擊螢幕起跳系統
+    // ==========================================
+    let x = 0, s = 0, y = ballRadius, vx = 0, vz = 0, vy = 0;
+    let ground = true, coyoteTimer = 0, jumpHeld = false, jumpBoostTimer = 0, boostTimer = 0;
+    let mode = 'welcome', elapsed = 0;
+    let tiltX = 0, tiltY = 0, rawX = 0, rawY = 0, baseX = 0, baseY = 0;
+    let oriTime = 0, lastJump = 0;
+    let sensitivity = saveState.sensitivity, manualControl = false, keys = {};
+    let scorePoints = 0, collectedCount = 0;
+
+    let pointerActive = false, ptrStartX = 0, ptrStartY = 0, touchTiltX = 0, touchTiltY = 0;
+
+    function triggerTapJump() {
+      if (mode !== 'play') return;
+      if ((ground || coyoteTimer > 0) && performance.now() - lastJump > 260) {
+        vy = 6.25;
+        ground = false;
+        coyoteTimer = 0;
+        jumpHeld = true;
+        jumpBoostTimer = 0.18;
+        lastJump = performance.now();
+        spawnShockwave(x, y - ballRadius, -s, 2.5, 0xffe082);
+        tone(540, 0.20, 0.12, 'triangle');
+        navigator.vibrate?.(18);
+      }
+    }
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      if (mode !== 'play') return;
+      pointerActive = true;
+      ptrStartX = e.clientX;
+      ptrStartY = e.clientY;
+      // 體感模式下點擊任意處立即起跳；觸控備援模式下可點右下角起跳按鈕或輕點畫面起跳
+      if (!manualControl) {
+        triggerTapJump();
+      } else {
+        // 觸控模式下若只是輕點（移動小於10px）也支援起跳，拖曳則控制方向
+        e.target._tapTime = performance.now();
+      }
+    });
+
+    window.addEventListener('pointermove', e => {
+      if (!pointerActive || mode !== 'play') return;
+      if (manualControl) {
+        const dx = e.clientX - ptrStartX;
+        const dy = e.clientY - ptrStartY;
+        touchTiltX = clamp(dx * 0.26, -28, 28);
+        touchTiltY = clamp(-dy * 0.26, -24, 28);
+      }
+    });
+
+    window.addEventListener('pointerup', e => {
+      if (pointerActive && manualControl && mode === 'play') {
+        const dist = Math.hypot(e.clientX - ptrStartX, e.clientY - ptrStartY);
+        if (dist < 14) triggerTapJump();
+      }
+      pointerActive = false;
+      jumpHeld = false;
+      touchTiltX = 0;
+      touchTiltY = 0;
+    });
+    window.addEventListener('pointercancel', () => {
+      pointerActive = false;
+      jumpHeld = false;
+      touchTiltX = 0;
+      touchTiltY = 0;
+    });
+
+    $('touchJumpBtn').addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      triggerTapJump();
+    });
+    $('touchJumpBtn').addEventListener('pointerup', () => { jumpHeld = false; });
+
+    // Web Audio 合成音樂與音效
+    let music = true, ctx, master, wind, windGain, nextNote = 0, noteIndex = 0;
+
+    function applyDeadzone(val, dz = 2.2) {
+      if (Math.abs(val) < dz) return 0;
+      return val > 0 ? val - dz : val + dz;
+    }
+
+    function audio() {
+      if (!ctx) {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        master = ctx.createGain();
+        master.gain.value = music ? 0.45 : 0;
+        master.connect(ctx.destination);
+
+        const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+        const d = b.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+        wind = ctx.createBufferSource();
+        wind.buffer = b;
+        wind.loop = true;
+        const f = ctx.createBiquadFilter();
+        f.type = 'lowpass';
+        f.frequency.value = 480;
+        windGain = ctx.createGain();
+        windGain.gain.value = 0;
+        wind.connect(f).connect(windGain).connect(master);
+        wind.start();
+      }
+      ctx.resume();
+    }
+
+    function tone(freq, d = 0.25, vol = 0.08, type = 'sine') {
+      if (!ctx || !music) return;
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.connect(g).connect(master);
+      o.start();
+      o.stop(t + d + 0.03);
+    }
+
+    function playCollectSound(combo) {
+      const baseFreq = 587.33 * Math.pow(1.06, Math.min(12, combo));
+      tone(baseFreq, 0.22, 0.11, 'sine');
+      setTimeout(() => tone(baseFreq * 1.5, 0.28, 0.08, 'triangle'), 45);
+    }
+
+    function scoreMusic() {
+      if (!ctx || !music) return;
+      if (ctx.currentTime > nextNote) {
+        const scales = [
+          [261.63, 329.63, 392, 523.25, 293.66, 349.23, 440, 587.33],
+          [293.66, 349.23, 440, 523.25, 329.63, 392, 493.88, 659.25],
+          [220, 277.18, 329.63, 440, 246.94, 329.63, 415.30, 493.88],
+          [196, 246.94, 293.66, 392, 220, 261.63, 329.63, 440],
+          [329.63, 415.30, 493.88, 659.25, 369.99, 440, 554.37, 739.99]
+        ];
+        const notes = scales[selectedTheme] || scales[0];
+        tone(notes[noteIndex % notes.length], 1.15, 0.032, 'triangle');
+        if (noteIndex % 4 === 0) tone(notes[noteIndex % notes.length] / 2, 2.0, 0.032);
+        noteIndex++;
+        nextNote = ctx.currentTime + (mode === 'intro' ? 0.38 : 0.62);
+      }
+    }
+
+    function orient(e) {
+      if (e.beta == null || e.gamma == null) return;
+      const a = (screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180;
+      rawX = e.gamma * Math.cos(a) + e.beta * Math.sin(a);
+      rawY = e.beta * Math.cos(a) - e.gamma * Math.sin(a);
+      oriTime = performance.now();
+    }
+    addEventListener('deviceorientation', orient);
+
+    addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (e.code === 'Space' && mode === 'play' && !e.repeat) {
+        e.preventDefault();
+        triggerTapJump();
+      }
+    });
+    addEventListener('keyup', e => {
+      keys[e.code] = false;
+      if (e.code === 'Space') jumpHeld = false;
+    });
+
+    function updateControlTip() {
+      const tip = $('controlTip');
+      const jBtn = $('touchJumpBtn');
+      if (mode === 'play') {
+        tip.style.display = 'block';
+        tip.textContent = manualControl
+          ? '左側滑動/方向鍵移動 ｜ 點擊右側按鈕或空白鍵跳躍'
+          : '雙手傾斜控制方向 ｜ 輕點螢幕任意處起跳（按住跳更高）';
+        jBtn.style.display = manualControl ? 'grid' : 'none';
+      } else {
+        tip.style.display = 'none';
+        jBtn.style.display = 'none';
+      }
+    }
+
+    function reset() {
+      x = center(0);
+      s = 0;
+      y = height(0) + ballRadius;
+      vx = vz = vy = 0;
+      ground = true;
+      coyoteTimer = 0;
+      jumpHeld = false;
+      jumpBoostTimer = 0;
+      boostTimer = 0;
+      scorePoints = 0;
+      collectedCount = 0;
+      pointerActive = false;
+      touchTiltX = touchTiltY = 0;
+      $('scoreHud').textContent = '✦ 0';
+      ball.position.set(x, y, -s);
+      camera.position.set(x, y + 5, 8.5);
+      camera.lookAt(x, y, -8);
+      for (const t of trailPool) t.mesh.visible = false;
+    }
+
+    // ==========================================
+    // 8. 五大主題與 90 關卡選擇 UI 渲染
+    // ==========================================
+    function show(html) {
+      $('panel').style.display = 'grid';
+      $('card').innerHTML = html;
+      updateControlTip();
+    }
+    function hide() {
+      $('panel').style.display = 'none';
+      updateControlTip();
+    }
+
+    function menu(noticeText = '') {
+      mode = 'menu';
+      $('skip').style.display = 'none';
+      $('banner').textContent = '';
+
+      const mainCleared = getMainClearedCount();
+      const divineOpen = isDivineUnlocked();
+      const theme = THEMES[selectedTheme];
+
+      // 產生 4 大主題 + 隱藏「神之領域」卡片
+      const themeCardsHtml = THEMES.map((th, idx) => {
+        const clearedCnt = saveState.completed[idx].length;
+        const isDone = clearedCnt >= th.count;
+        const isActive = idx === selectedTheme;
+        if (th.hidden) {
+          return `
+            <div class="theme-card divine ${isActive ? 'active' : ''} ${!divineOpen ? 'locked' : ''}" data-theme="${idx}">
+              <div class="theme-header">
+                <span class="theme-title">${divineOpen ? '👑' : '🔒'} ${th.name} · 隱藏終極領域</span>
+                <span class="theme-badge ${isDone ? 'done' : ''}">${divineOpen ? `${clearedCnt} / ${th.count} 已破關` : `解鎖進度 ${mainCleared} / 80`}</span>
+              </div>
+              <div class="theme-desc">${divineOpen ? th.desc : '需完成前四大主題全部 80 道關卡方可開啟此神聖領域'}</div>
+            </div>
+          `;
+        }
+        return `
+          <div class="theme-card ${isActive ? 'active' : ''}" data-theme="${idx}">
+            <div class="theme-header">
+              <span class="theme-title">${th.icon} ${th.name}</span>
+              <span class="theme-badge ${isDone ? 'done' : ''}">${clearedCnt}/${th.count}</span>
+            </div>
+            <div class="theme-desc">${th.desc.split('·')[0]}</div>
+          </div>
+        `;
+      }).join('');
+
+      // 產生當前選定主題的關卡網格 (20關 或 10關)
+      const nextPlayable = getNextPlayableLevel(selectedTheme);
+      let levelButtonsHtml = '';
+      for (let i = 0; i < theme.count; i++) {
+        const cleared = isLevelCleared(selectedTheme, i);
+        const isSel = i === selectedLevel;
+        const isNext = !cleared && i === nextPlayable;
+        levelButtonsHtml += `
+          <button type="button" class="lvl-btn ${cleared ? 'cleared' : ''} ${isNext ? 'next-up' : ''} ${isSel ? 'selected' : ''}" data-lvl="${i}">
+            ${i + 1}
+          </button>
+        `;
+      }
+
+      const skinCards = BALL_SKINS.map((sk, idx) => `
+        <button type="button" class="skin-btn ${idx === currentSkin ? 'active' : ''}" data-skin="${idx}">
+          <span class="skin-swatch" style="background:linear-gradient(135deg, ${sk.c2}, ${sk.c1})"></span>
+          <span>${sk.name}</span>
+        </button>
+      `).join('');
+
+      show(`
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="en-tag">SKY ADVENTURE · V1.0</span>
+          <span class="hud-score" style="font-size:12px;">總積分 ✦ ${saveState.totalScore}</span>
+        </div>
+        <h1 style="font-size:32px;margin:2px 0 6px;">滾滾樂</h1>
+
+        ${noticeText ? `<div class="toast-msg" id="menuNotice">${noticeText}</div>` : `<div id="menuNotice"></div>`}
+
+        <div class="theme-grid">${themeCardsHtml}</div>
+
+        <div class="level-section">
+          <div class="level-section-head">
+            <span>${theme.icon} ${theme.name} · 選擇關卡 (${selectedTheme + 1}-${selectedLevel + 1})</span>
+            <button type="button" class="hud-btn" id="jumpNextBtn" style="padding:3px 9px;font-size:11px;">繼續第 ${nextPlayable + 1} 關</button>
+          </div>
+          <div class="level-grid">${levelButtonsHtml}</div>
+        </div>
+
+        <div class="control-group">
+          <div style="font-size:11.5px;color:var(--gold);font-weight:700;">琉璃球外觀與傾斜靈敏度</div>
+          <div class="skin-selector">${skinCards}</div>
+          <div class="slider-row">
+            <span>傾斜靈敏度</span>
+            <input id="sens" type="range" min="0.4" max="1.8" step="0.05" value="${sensitivity}">
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="primary" id="start" type="button">體感校正出發 (${selectedTheme + 1}-${selectedLevel + 1})</button>
+          <button id="desk" type="button">觸控 / 鍵盤遊玩</button>
+        </div>
+
+        <div id="diag">等待姿態感應器...</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+          <span style="font-size:11px;color:var(--text-sub);">傾斜控制方向 · 輕點螢幕起跳</span>
+          <button type="button" class="danger-btn" id="resetSaveBtn">重置進度</button>
+        </div>
+      `);
+
+      // 主題卡片點擊事件
+      document.querySelectorAll('.theme-card').forEach(card => {
+        card.onclick = () => {
+          const tIdx = +card.dataset.theme;
+          if (THEMES[tIdx].hidden && !isDivineUnlocked()) {
+            tone(180, 0.2, 0.08, 'triangle');
+            $('menuNotice').innerHTML = `<div class="toast-msg">🔒 「神之領域」尚未解鎖！目前四大主題已完成 <strong>${getMainClearedCount()} / 80</strong> 關，全數通關後將自動開啟！</div>`;
+            return;
+          }
+          selectedTheme = tIdx;
+          selectedLevel = getNextPlayableLevel(tIdx);
+          build();
+          reset();
+          tone(580, 0.12, 0.07, 'sine');
+          menu();
+        };
+      });
+
+      // 關卡格點擊事件
+      document.querySelectorAll('.lvl-btn').forEach(btn => {
+        btn.onclick = () => {
+          selectedLevel = +btn.dataset.lvl;
+          build();
+          reset();
+          tone(660, 0.1, 0.06, 'sine');
+          menu();
+        };
+      });
+
+      $('jumpNextBtn').onclick = () => {
+        selectedLevel = getNextPlayableLevel(selectedTheme);
+        build();
+        reset();
+        menu();
+      };
+
+      document.querySelectorAll('.skin-btn').forEach(btn => {
+        btn.onclick = () => {
+          applyBallSkin(+btn.dataset.skin);
+          tone(660, 0.14, 0.08, 'sine');
+          menu();
+        };
+      });
+
+      $('sens').oninput = e => {
+        sensitivity = +e.target.value;
+        saveState.sensitivity = sensitivity;
+        persistProgress();
+      };
+
+      // 重置進度確認（不使用原生 confirm()，改用內嵌雙擊確認）
+      let resetConfirmArmed = false;
+      $('resetSaveBtn').onclick = () => {
+        if (!resetConfirmArmed) {
+          resetConfirmArmed = true;
+          $('resetSaveBtn').textContent = '確定清除全部紀錄？再按一次';
+          setTimeout(() => {
+            if ($('resetSaveBtn')) {
+              resetConfirmArmed = false;
+              $('resetSaveBtn').textContent = '重置進度';
+            }
+          }, 3500);
+        } else {
+          saveState = { completed: [[], [], [], [], []], totalScore: 0, skin: currentSkin, sensitivity };
+          persistProgress();
+          selectedTheme = 0;
+          selectedLevel = 0;
+          build();
+          reset();
+          menu('已重置所有關卡與積分紀錄。');
+        }
+      };
+
+      $('start').onclick = async () => {
+        audio();
+        try {
+          if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            await DeviceOrientationEvent.requestPermission();
+          }
+          manualControl = false;
+          build();
+          reset();
+          mode = 'calibrate';
+          elapsed = 0;
+          show(`
+            <div class="en-tag">CALIBRATION · ${THEMES[selectedTheme].name} ${selectedTheme + 1}-${selectedLevel + 1}</div>
+            <h2>水平基準校正</h2>
+            <p class="subtitle">請雙手平持手機，保持舒適的遊玩角度靜止。</p>
+            <div id="diag">等待姿態感應器...</div>
+            <div class="btn-row">
+              <button class="primary" id="confirm" type="button">確認校正並出發</button>
+              <button id="back" type="button">返回選單</button>
+            </div>
+            <div class="btn-row" style="margin-top:8px;">
+              <button class="fallback-btn" id="bypass" type="button" style="width:100%;">略過感應 / 改以觸控滑動出發</button>
+            </div>
+            <p style="font-size:11px;color:var(--text-sub);margin:8px 0 0;">若在內建瀏覽器無法取得感應器，可點擊上方「略過感應」或改用 Safari / Chrome 開啟。</p>
+          `);
+          $('back').onclick = () => menu();
+          $('confirm').onclick = () => {
+            if (performance.now() - oriTime > 1800 || !oriTime) {
+              $('diag').textContent = '目前尚未偵測到手機姿態感應（可能被內建瀏覽器阻擋）。\n您可直接點擊下方「略過感應 / 改以觸控滑動出發」立即遊玩！';
+              return;
+            }
+            baseX = rawX;
+            baseY = rawY;
+            manualControl = false;
+            countdown();
+          };
+          $('bypass').onclick = () => {
+            manualControl = true;
+            countdown();
+          };
+        } catch (e) {
+          $('diag').textContent = '感應授權受限：' + e.message + '\n請點擊「觸控 / 鍵盤遊玩」即可直接開始！';
+        }
+      };
+
+      $('desk').onclick = () => {
+        audio();
+        manualControl = true;
+        build();
+        reset();
+        countdown();
+      };
+    }
+
+    let lastCount = -1;
+    function countdown() {
+      hide();
+      mode = 'count';
+      elapsed = 0;
+      noteIndex = 0;
+      lastCount = -1;
+      updateControlTip();
+    }
+
+    function result(win) {
+      mode = 'result';
+      $('banner').textContent = '';
+      tone(win ? 784 : 130, 0.85, 0.14, 'triangle');
+
+      let justUnlockedDivine = false;
+      if (win) {
+        const wasDivineOpen = isDivineUnlocked();
+        if (!isLevelCleared(selectedTheme, selectedLevel)) {
+          saveState.completed[selectedTheme].push(selectedLevel);
+        }
+        saveState.totalScore += scorePoints;
+        persistProgress();
+        if (!wasDivineOpen && isDivineUnlocked()) {
+          justUnlockedDivine = true;
+        }
+      }
+
+      const theme = THEMES[selectedTheme];
+      const totalOrbs = collectibles.length;
+      const hasNextInTheme = selectedLevel < theme.count - 1;
+      const hasNextTheme = selectedTheme < 3 || (selectedTheme === 3 && isDivineUnlocked());
+
+      let nextBtnLabel = '再次挑戰';
+      if (win) {
+        if (hasNextInTheme) nextBtnLabel = `下一關 (${selectedTheme + 1}-${selectedLevel + 2})`;
+        else if (hasNextTheme) nextBtnLabel = `進入「${THEMES[selectedTheme + 1].name}」`;
+        else nextBtnLabel = '重玩本關';
+      }
+
+      show(`
+        <div class="en-tag">${theme.icon} ${theme.name} · 第 ${selectedLevel + 1} 關</div>
+        <h2>${win ? '✨ 關卡突破成功！' : '墜入雲海之中'}</h2>
+        ${justUnlockedDivine ? `<div class="toast-msg" style="font-weight:800;font-size:13.5px;">👑 恭喜完成四大主題全 80 關！隱藏最終主題【神之領域】已正式解鎖！</div>` : ''}
+        <p class="subtitle">${win ? '通關紀錄已自動儲存！繼續向下一段奇幻旅程邁進。' : '掌握傾斜平衡與輕點起跳時機，再次挑戰吧。'}</p>
+        <div class="stat-box">
+          <div class="stat-item"><span>本關晶珠</span><strong>${collectedCount} / ${totalOrbs}</strong></div>
+          <div class="stat-item"><span>本關積分</span><strong>+${scorePoints}</strong></div>
+          <div class="stat-item"><span>主題進度</span><strong>${saveState.completed[selectedTheme].length}/${theme.count}</strong></div>
+        </div>
+        <div class="btn-row">
+          <button class="primary" id="retry" type="button">${nextBtnLabel}</button>
+          <button id="home" type="button">選擇關卡 / 主題</button>
+        </div>
+      `);
+
+      $('retry').onclick = () => {
+        if (win) {
+          if (hasNextInTheme) {
+            selectedLevel++;
+          } else if (hasNextTheme) {
+            selectedTheme++;
+            selectedLevel = 0;
+          }
+        }
+        build();
+        reset();
+        countdown();
+      };
+      $('home').onclick = () => menu();
+    }
+
+    $('enter').onclick = () => {
+      audio();
+      hide();
+      mode = 'intro';
+      elapsed = 0;
+      $('skip').style.display = 'block';
+      tone(523.25, 0.8, 0.1);
+    };
+    $('skip').onclick = () => { reset(); menu(); };
+    $('mute').onclick = () => {
+      music = !music;
+      $('mute').textContent = '音樂：' + (music ? '開' : '關');
+      if (master) master.gain.value = music ? 0.45 : 0;
+    };
+    $('pause').onclick = () => {
+      if (mode === 'play') {
+        mode = 'paused';
+        show(`
+          <div class="en-tag">PAUSED · ${THEMES[selectedTheme].name} ${selectedTheme + 1}-${selectedLevel + 1}</div>
+          <h2>遊戲暫停</h2>
+          <div class="btn-row">
+            <button class="primary" id="resume" type="button">繼續冒險</button>
+            <button id="recal" type="button">重新水平校正</button>
+            <button id="home" type="button">返回關卡選單</button>
+          </div>
+        `);
+        $('resume').onclick = () => { hide(); mode = 'play'; };
+        $('recal').onclick = () => { baseX = rawX; baseY = rawY; hide(); mode = 'play'; };
+        $('home').onclick = () => menu();
+      }
+    };
+
+    // ==========================================
+    // 9. 主動畫與物理模擬迴圈
+    // ==========================================
+    build();
+    reset();
+    let last = performance.now();
+
+    function frame(now) {
+      requestAnimationFrame(frame);
+      const dt = Math.min(0.033, (now - last) / 1000);
+      last = now;
+      elapsed += dt;
+
+      for (const c of clouds) {
+        c.group.position.x += dt * c.speed;
+        if (c.group.position.x > 170) c.group.position.x = -170;
+      }
+      waterfallTex.offset.y -= dt * 1.4;
+      for (const isl of floatingLandmarks) {
+        isl.mesh.position.y = isl.baseY + Math.sin(now * 0.0012 + isl.phase) * 0.85;
+        if (isl.spin) isl.mesh.rotation.y += dt * 0.35;
+      }
+
+      for (const item of collectibles) {
+        if (!item.collected) {
+          item.mesh.rotation.y += dt * 2.4;
+          item.mesh.position.y = item.baseY + Math.sin(now * 0.004 + item.phase) * 0.12;
+        }
+      }
+
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.life -= dt;
+        if (sw.life <= 0) {
+          scene.remove(sw.mesh);
+          sw.mesh.material.dispose();
+          shockwaves.splice(i, 1);
+        } else {
+          const progress = 1 - sw.life / sw.maxLife;
+          const sc = 0.6 + progress * sw.scaleMax;
+          sw.mesh.scale.set(sc, 1, sc);
+          sw.mesh.material.opacity = (1 - progress) * 0.85;
+        }
+      }
+
+      for (let i = burstParticles.length - 1; i >= 0; i--) {
+        const p = burstParticles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          p.mesh.material.dispose();
+          burstParticles.splice(i, 1);
+        } else {
+          p.vy -= 9.8 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.mesh.material.opacity = p.life / 0.65;
+          p.mesh.scale.setScalar(0.55 * (p.life / 0.65));
+        }
+      }
+
+      scoreMusic();
+      if (windGain && ctx) {
+        windGain.gain.setTargetAtTime(mode === 'play' ? Math.min(0.14, Math.abs(vz) * 0.009) : 0, ctx.currentTime, 0.2);
+      }
+
+      if (mode === 'intro') {
+        const t = elapsed;
+        s = Math.min(68, t * 7.5);
+        x = center(s);
+        y = height(s) + ballRadius + Math.max(0, Math.sin((t - 5.5) * Math.PI)) * ((t > 5.5 && t < 6.5) ? 2.2 : 0);
+        ball.position.set(x, y, -s);
+        ball.rotation.x -= dt * 7.5;
+        camera.position.set(x + Math.cos(t * 0.55) * 9, y + 4.2 + Math.max(0, 3 - t) * 4.5, -s + 8.5);
+        camera.lookAt(x, y + 0.5, -s - 6);
+        $('banner').textContent = t > 6.5 ? '滾滾樂' : t < 2.2 ? '奇幻五大世界' : '';
+        if (t > 9.0) { reset(); menu(); }
+      } else if (mode === 'count') {
+        const n = Math.max(0, 3 - Math.floor(elapsed));
+        $('banner').textContent = elapsed < 0.85 ? `${THEMES[selectedTheme].name} ${selectedTheme + 1}-${selectedLevel + 1}` : n ? String(n) : 'GO!';
+        if (n !== lastCount) {
+          tone(n ? 440 : 880, 0.18, 0.13);
+          lastCount = n;
+        }
+        if (elapsed > 3.5) {
+          mode = 'play';
+          $('banner').textContent = '';
+          updateControlTip();
+        }
+      } else if (mode === 'play' || mode === 'fall') {
+        if (mode === 'play') {
+          const lvl = currentSpec;
+          let tx = 0, ty = 0;
+
+          if (manualControl) {
+            const keyX = ((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0)) * 16;
+            const keyY = ((keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0)) * 16;
+            tx = pointerActive ? touchTiltX : keyX;
+            ty = pointerActive ? touchTiltY : keyY;
+          } else {
+            tx = applyDeadzone(rawX - baseX, 2.2);
+            ty = applyDeadzone(baseY - rawY, 2.2);
+          }
+
+          tiltX += (clamp(tx, -32, 32) - tiltX) * Math.min(1, dt * 8.5);
+          tiltY += (clamp(ty, -32, 32) - tiltY) * Math.min(1, dt * 8.5);
+
+          if (boostTimer > 0) boostTimer -= dt;
+          const speedMult = boostTimer > 0 ? 1.38 : 1.0;
+
+          const slopeForce = ground ? ((height(s + 0.1) - height(s - 0.1)) / 0.2) * 5.8 : 0;
+          vx += (tiltX * 0.36 * sensitivity - vx * 1.15) * dt;
+          vz += (tiltY * 0.44 * sensitivity * speedMult - slopeForce - vz * 0.40) * dt;
+          if (boostTimer > 0) vz = Math.max(vz, lvl.maxVz * 1.15);
+
+          vx = clamp(vx, -11.0, 11.0);
+          vz = clamp(vz, -6, lvl.maxVz * speedMult);
+
+          x += vx * dt;
+          s = Math.max(-3, s + vz * dt);
+
+          const floor = height(s) + ballRadius;
+          const trackCenter = center(s);
+          const halfW = width(s) / 2;
+          const offsetFromCenter = x - trackCenter;
+
+          // 木質護欄柔和緩衝
+          if (ground && !gap(s)) {
+            const railLimit = halfW - 0.35;
+            if (Math.abs(offsetFromCenter) > railLimit && Math.abs(offsetFromCenter) < halfW + 0.15) {
+              const pushDir = offsetFromCenter > 0 ? -1 : 1;
+              x = trackCenter - pushDir * railLimit;
+              vx = pushDir * Math.max(1.4, Math.abs(vx) * 0.45);
+              tone(180, 0.08, 0.05, 'triangle');
+            }
+          }
+
+          // 加速板觸發檢測
+          if (ground) {
+            for (const sp of speedPadMeshes) {
+              if (Math.abs(s - sp.s) < 1.3 && Math.abs(x - sp.x) < sp.w * 0.6 && boostTimer <= 0.2) {
+                boostTimer = 1.25;
+                spawnShockwave(x, height(s), -s, 3.0, 0x38d9a9);
+                tone(740, 0.28, 0.12, 'sawtooth');
+                navigator.vibrate?.(25);
+              }
+            }
+          }
+
+          const supported = !gap(s) && Math.abs(x - trackCenter) < halfW + 0.15;
+
+          if (ground) {
+            if (!supported) {
+              ground = false;
+              vy = 0;
+              coyoteTimer = 0.14;
+            } else {
+              y = floor;
+              coyoteTimer = 0.14;
+            }
+          } else {
+            if (coyoteTimer > 0) coyoteTimer -= dt;
+            if (jumpHeld && jumpBoostTimer > 0 && vy > 0) {
+              vy += 12.5 * dt;
+              jumpBoostTimer -= dt;
+            }
+            vy -= 13.8 * dt;
+            y += vy * dt;
+
+            if (supported && vy < 0 && y <= floor && y > floor - 0.65) {
+              y = floor;
+              ground = true;
+              jumpHeld = false;
+              spawnShockwave(x, height(s), -s, 1.8, 0xffe082);
+              tone(125, 0.16, 0.11, 'triangle');
+              navigator.vibrate?.(12);
+            }
+          }
+
+          for (const item of collectibles) {
+            if (!item.collected) {
+              const dx = x - item.x;
+              const dy = y - item.y;
+              const dz = -s - item.z;
+              if (dx * dx + dy * dy + dz * dz < 1.38) {
+                item.collected = true;
+                item.mesh.visible = false;
+                collectedCount++;
+                scorePoints += 100;
+                $('scoreHud').textContent = `✦ ${scorePoints}`;
+                playCollectSound(collectedCount);
+                spawnBurst(item.mesh.position, item.color);
+                navigator.vibrate?.(15);
+              }
+            }
+          }
+
+          if (y < floor - 3.4) {
+            mode = 'fall';
+            elapsed = 0;
+            tone(90, 0.5, 0.1);
+          }
+          if (s >= lvl.len && ground) {
+            scorePoints += 500;
+            $('scoreHud').textContent = `✦ ${scorePoints}`;
+            result(true);
+          }
+        } else {
+          vy -= 13.8 * dt;
+          y += vy * dt;
+          if (elapsed > 1.1) result(false);
+        }
+
+        ball.position.set(x, y, -s);
+        ball.rotation.x -= (vz * dt) / ballRadius;
+        ball.rotation.z -= (vx * dt) / ballRadius;
+
+        const speed = Math.hypot(vx, vz);
+        if (speed > 2.2 && Math.random() < 0.78) {
+          const tp = trailPool[trailIdx % trailPool.length];
+          trailIdx++;
+          tp.mesh.visible = true;
+          tp.mesh.position.set(x, y - 0.15, -s + 0.35);
+          tp.life = boostTimer > 0 ? 0.55 : 0.35;
+        }
+
+        const targetCam = new T.Vector3(x * 0.75 + center(s) * 0.25, y + 5.2, -s + 8.8);
+        camera.position.lerp(targetCam, 1 - Math.exp(-dt * 5.5));
+        camera.lookAt(center(s + 7), height(s + 7) + 0.6, -s - 7);
+
+        const pct = Math.max(0, Math.min(100, Math.floor((s / currentSpec.len) * 100)));
+        $('status').textContent = `${THEMES[selectedTheme].name} ${selectedTheme + 1}-${selectedLevel + 1} · ${pct}%`;
+      } else if (mode === 'menu' || mode === 'welcome') {
+        camera.position.set(center(0) + Math.sin(now * 0.00035) * 4.5, 6.5, 11);
+        camera.lookAt(0, 1.2, -14);
+      }
+
+      for (const tp of trailPool) {
+        if (tp.mesh.visible) {
+          tp.life -= dt;
+          if (tp.life <= 0) {
+            tp.mesh.visible = false;
+          } else {
+            const ratio = tp.life / 0.35;
+            tp.mesh.material.opacity = Math.min(0.85, ratio * 0.75);
+            tp.mesh.scale.setScalar(0.95 * Math.min(1.2, ratio));
+          }
+        }
+      }
+
+      const diag = $('diag');
+      if (diag && (mode === 'menu' || mode === 'calibrate')) {
+        diag.textContent = `${isSecureContext ? '安全環境 (HTTPS)' : '非安全環境'} ｜ 姿態感應 ${oriTime && now - oriTime < 1500 ? '正常' : '等待'}\n左右傾角 ${rawX.toFixed(1)}° ｜ 前後傾角 ${rawY.toFixed(1)}°`;
+      }
+
+      skyDome.position.copy(camera.position);
+      sunHalo.position.copy(camera.position).addScaledVector(sunDir, 580);
+      dustPoints.position.z = -s * 0.5;
+
+      sun.position.set(x - 35, y + 65, -s + 25);
+      sun.target.position.set(x, y, -s);
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(frame);
+  </script>
+
+  <script type="module">
+    setTimeout(() => {
+      if (!document.querySelector('canvas')) {
+        const e = document.getElementById('error');
+        e.style.display = 'block';
+        e.textContent = '3D 引擎未載入，請確認網路及 WebGL 支援。';
+      }
+    }, 8000);
+  </script>
+</body>
+</html>
